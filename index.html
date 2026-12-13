@@ -1,0 +1,347 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Calculateur de personnalité – Tomodachi Life</title>
+<style>
+  :root {
+    --bg: #f6f4ee;
+    --card: #ffffff;
+    --ink: #23211c;
+    --muted: #6b675e;
+    --line: #e4e0d4;
+    --shadow: 0 1px 3px rgba(0,0,0,.08);
+    color-scheme: light dark;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #16161a;
+      --card: #202026;
+      --ink: #f1efe8;
+      --muted: #a29e94;
+      --line: #34343c;
+      --shadow: 0 1px 3px rgba(0,0,0,.5);
+    }
+  }
+
+  /* Couleurs des 4 groupes (couleur de maison dans le jeu) */
+  .g-tranquille { --c: #e3a900; --cs: rgba(227,169,0,.20); }
+  .g-energique  { --c: #e5484d; --cs: rgba(229,72,77,.18); }
+  .g-reserve    { --c: #2f9e5f; --cs: rgba(47,158,95,.20); }
+  .g-confiant   { --c: #3b7de0; --cs: rgba(59,125,224,.20); }
+
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  main {
+    max-width: 620px;
+    margin: 0 auto;
+    padding: 16px 14px 40px;
+  }
+  header { text-align: center; margin: 8px 0 16px; }
+  header h1 { font-size: 1.35rem; margin: 0 0 4px; line-height: 1.2; }
+  header p  { margin: 0; color: var(--muted); font-size: .92rem; }
+
+  .carte {
+    background: var(--card);
+    border-radius: 16px;
+    padding: 16px;
+    margin-bottom: 14px;
+    box-shadow: var(--shadow);
+  }
+  .carte h2 { font-size: 1rem; margin: 0 0 12px; }
+
+  /* Carte résultat (reste visible quand on bouge les curseurs) */
+  #resultat {
+    position: sticky;
+    top: 8px;
+    z-index: 5;
+    border-left: 8px solid var(--c);
+    background: linear-gradient(0deg, var(--cs), var(--cs)), var(--card);
+  }
+  #resultat .etiquette {
+    font-size: .72rem; letter-spacing: .06em; text-transform: uppercase;
+    color: var(--muted); margin: 0;
+  }
+  #resultat { padding: 12px 14px; }
+  #resultat .nom {
+    font-size: 1.7rem; font-weight: 800; line-height: 1.1; margin: 2px 0 6px;
+  }
+  .pastille {
+    display: inline-block; padding: 2px 10px; border-radius: 999px;
+    background: var(--c); color: #fff; font-size: .78rem; font-weight: 700;
+  }
+  #resultat .en { color: var(--muted); font-size: .85rem; margin-left: 6px; }
+  #resultat .desc { margin: 6px 0 0; font-size: .88rem; line-height: 1.35; }
+  .totaux { margin: 14px 0 0; font-size: .78rem; color: var(--muted); }
+
+  /* Curseurs */
+  .curseur { margin: 0 0 16px; }
+  .curseur:last-child { margin-bottom: 0; }
+  .curseur .tete {
+    display: flex; justify-content: space-between; align-items: baseline;
+    margin-bottom: 2px;
+  }
+  .curseur .nom-c { font-weight: 700; }
+  .curseur .pos { font-size: .8rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .curseur input[type=range] {
+    width: 100%; height: 30px; margin: 0; accent-color: var(--c, #888); touch-action: pan-y;
+  }
+  .ticks { display: flex; justify-content: space-between; padding: 0 9px; margin-top: -6px; }
+  .ticks i { width: 4px; height: 4px; border-radius: 50%; background: var(--line); display: block; }
+  .bouts {
+    display: flex; justify-content: space-between;
+    font-size: .85rem; color: var(--muted); margin-top: 3px;
+  }
+  .bouts b { color: var(--ink); font-weight: 600; }
+  .curseur.neutre { opacity: .7; }
+  .curseur .note { font-size: .78rem; color: var(--muted); margin: 2px 0 0; }
+
+  /* Grille 4 x 4 */
+  .legende-axes { font-size: .78rem; color: var(--muted); margin: 0 0 10px; }
+  .grille {
+    display: grid;
+    grid-template-columns: 36px repeat(4, minmax(0, 1fr));
+    gap: 5px;
+  }
+  .ent {
+    font-size: .68rem; color: var(--muted); text-align: center;
+    display: flex; align-items: center; justify-content: center;
+    font-variant-numeric: tabular-nums;
+  }
+  .cell {
+    appearance: none; font: inherit;
+    font-size: .68rem; font-weight: 650; line-height: 1.15;
+    color: var(--ink); background: var(--cs);
+    border: 2px solid transparent; border-radius: 10px;
+    padding: 8px 1px; min-height: 54px;
+    display: flex; align-items: center; justify-content: center; text-align: center;
+    hyphens: manual; -webkit-hyphens: manual; cursor: pointer;
+  }
+  .cell[aria-pressed="true"] {
+    border-color: var(--c);
+    background: var(--c); color: #fff;
+  }
+  .cell:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+  @media (min-width: 480px) {
+    .cell { font-size: .82rem; }
+    .grille { gap: 7px; grid-template-columns: 48px repeat(4, minmax(0, 1fr)); }
+    .ent { font-size: .78rem; }
+  }
+
+  .groupes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 14px; }
+  .groupe {
+    border-left: 6px solid var(--c); background: var(--cs);
+    border-radius: 8px; padding: 6px 10px; font-size: .8rem;
+  }
+  .groupe b { display: block; font-size: .85rem; }
+  .groupe span { color: var(--muted); }
+
+  .astuces { font-size: .85rem; color: var(--muted); margin: 0; padding-left: 18px; }
+  .astuces li { margin-bottom: 6px; }
+  footer { font-size: .75rem; color: var(--muted); text-align: center; margin-top: 8px; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Calculateur de personnalité</h1>
+    <p>Tomodachi Life : Une vie de rêve — règle les curseurs de ton Mii et découvre sa personnalité.</p>
+  </header>
+
+  <!-- La carte résultat reste visible tant qu'on règle les curseurs, puis repart avec eux -->
+  <div class="zone-calcul">
+    <section id="resultat" class="carte" aria-live="polite">
+      <p class="etiquette">Personnalité obtenue</p>
+      <p class="nom" id="r-nom">…</p>
+      <div><span class="pastille" id="r-groupe">…</span><span class="en" id="r-en"></span></div>
+      <p class="desc" id="r-desc"></p>
+    </section>
+
+    <section class="carte">
+      <h2>Curseurs du Mii</h2>
+      <div id="curseurs"></div>
+      <p class="totaux" id="r-totaux"></p>
+    </section>
+  </div>
+
+  <section class="carte">
+    <h2>Tableau des 16 personnalités</h2>
+    <p class="legende-axes">
+      Colonnes → total <b>Mouvement + Langage</b><br>
+      Lignes ↓ total <b>Expressivité + Tempérament</b><br>
+      Touche une case pour voir les curseurs à copier.
+    </p>
+    <div class="grille" id="grille"></div>
+    <div class="groupes" id="groupes"></div>
+  </section>
+
+  <section class="carte">
+    <h2>Bon à savoir</h2>
+    <ul class="astuces">
+      <li>Chaque curseur a 8 positions. Seuls <b>Mouvement, Langage, Expressivité et Tempérament</b> comptent ; le curseur <b>Général</b> n'a aucune influence sur la personnalité.</li>
+      <li>Le jeu additionne Mouvement + Langage (colonne) puis Expressivité + Tempérament (ligne). Les curseurs Langage et Tempérament « sautent » la valeur 4 : leur moitié droite pèse donc un peu plus.</li>
+      <li>Tu peux changer la personnalité d'un Mii à tout moment depuis la liste des habitants.</li>
+      <li>Les noms peuvent varier selon la région : les noms anglais (Amérique du Nord / Europe) sont indiqués sous le résultat.</li>
+    </ul>
+  </section>
+
+  <footer>
+    Outil non officiel, basé sur les analyses de la communauté. Tomodachi Life est une marque de Nintendo.
+  </footer>
+</main>
+
+<!-- 1) Données et logique de calcul (pures, sans DOM) -->
+<script id="logique">
+const SCORES_STD  = [0, 1, 2, 3, 4, 5, 6, 7];   // Mouvement, Expressivité
+const SCORES_SAUT = [0, 1, 2, 3, 5, 6, 7, 8];   // Langage, Tempérament (saute le 4)
+const BANDES  = ['0–3', '4–7', '8–11', '12–15'];
+const RECETTE = [1, 4, 6, 8];                    // position "au milieu" de chaque bande
+
+const GROUPES = {
+  tranquille: { nom: 'Tranquille', couleur: 'Jaune', traits: 'Aimable, serviable, suit son rythme' },
+  energique:  { nom: 'Énergique',  couleur: 'Rouge', traits: 'Sociable, se fie à son instinct' },
+  reserve:    { nom: 'Réservé',    couleur: 'Vert',  traits: 'Impassible, logique, parle franchement' },
+  confiant:   { nom: 'Confiant',   couleur: 'Bleu',  traits: 'Bien dans sa peau, veut des résultats' }
+};
+
+// GRILLE[ligne][colonne] — ligne 0 = en haut (Expressivité + Tempérament : 12–15),
+// colonne 0 = à gauche (Mouvement + Langage : 0–3).
+const GRILLE = [
+  [
+    { nom: 'Sensible',        en: 'Sweetie',       eu: 'Softie',        groupe: 'tranquille', desc: 'Très empathique : on lit sur son visage tout ce qu\u2019il ressent.' },
+    { nom: 'Optimiste',       en: 'Cheerleader',   eu: 'Optimist',      groupe: 'tranquille', desc: 'Toujours le sourire aux lèvres, il veille à la bonne humeur de tous.' },
+    { nom: 'Charismatique',   abr: 'Charis\u00ADma\u00ADtique', en: 'Charmer', eu: 'Charmer', groupe: 'energique', desc: 'Enthousiaste et souple, il force l\u2019admiration mais soigne beaucoup son image.' },
+    { nom: 'Aventureux',      abr: 'Aven\u00ADtu\u00ADreux', en: 'Go-Getter', eu: 'Adventurer', groupe: 'energique', desc: 'Une boule d\u2019énergie impulsive : impossible de l\u2019arrêter une fois lancé.' }
+  ],
+  [
+    { nom: 'Attentionné',     abr: 'Atten\u00ADtion\u00ADné', en: 'Buddy', eu: 'Carer', groupe: 'tranquille', desc: 'Il veut que tout le monde s\u2019entende et fait parfois trop confiance.' },
+    { nom: 'Rêveur',          en: 'Daydreamer',    eu: 'Dreamer',       groupe: 'tranquille', desc: 'Un peu dans les nuages, il va à son rythme et s\u2019inquiète facilement.' },
+    { nom: 'Sympathique',     abr: 'Sym\u00ADpa\u00ADthique', en: 'Merrymaker', eu: 'Bubbly', groupe: 'energique', desc: 'Il adore s\u2019amuser, faire rire et voir le bon côté de chaque situation.' },
+    { nom: 'Passionné',       abr: 'Pas\u00ADsion\u00ADné', en: 'Dynamo', eu: 'Hot-Blooded', groupe: 'energique', desc: 'Volontaire, il embarque son entourage dans des activités, parfois un peu de force.' }
+  ],
+  [
+    { nom: 'Patient',         en: 'Strategist',    eu: 'Patient',       groupe: 'reserve',    desc: 'Il évite les conflits et passe les autres d\u2019abord, jusqu\u2019au jour où ça déborde.' },
+    { nom: 'Perfectionniste', abr: 'Perfec\u00ADtion\u00ADniste', en: 'Perfectionist', eu: 'Perfectionist', groupe: 'reserve', desc: 'Calme et appliqué, il s\u2019investit à fond et trouve de la beauté partout.' },
+    { nom: 'Persévérant',     abr: 'Persé\u00ADvé\u00ADrant', en: 'Achiever', eu: 'Busy Bee', groupe: 'confiant', desc: 'Travailleur et tenace, il relève tous les défis jusqu\u2019au bout.' },
+    { nom: 'Meneur',          en: 'Visionary',     eu: 'Leader',        groupe: 'confiant',   desc: 'Un chef né qui suit son instinct, mais déteste que la réalité déçoive son idéal.' }
+  ],
+  [
+    { nom: 'Introverti',      abr: 'Intro\u00ADverti', en: 'Observer', eu: 'Introvert', groupe: 'reserve', desc: 'Très discret, il garde ses émotions pour lui et a du caractère.' },
+    { nom: 'Songeur',         en: 'Thinker',       eu: 'Thinker',       groupe: 'reserve',    desc: 'Visage impassible et esprit qui tourne : parfois trop sérieux pour son propre bien.' },
+    { nom: 'Indépendant',     abr: 'Indé\u00ADpen\u00ADdant', en: 'Rogue', eu: 'Individualist', groupe: 'confiant', desc: 'Il fait les choses à sa manière, reste en retrait mais cache de vrais talents.' },
+    { nom: 'Déterminé',       abr: 'Déter\u00ADmi\u00ADné', en: 'Maverick', eu: 'Headstrong', groupe: 'confiant', desc: 'Il trace sa route sans se soucier du qu\u2019en-dira-t-on et réalise vite ses projets.' }
+  ]
+];
+
+function bande(total) {
+  return total <= 3 ? 0 : total <= 7 ? 1 : total <= 11 ? 2 : 3;
+}
+
+// Positions de 1 (tout à gauche) à 8 (tout à droite).
+function calculer(mouvement, langage, expressivite, temperament) {
+  const totalCol = SCORES_STD[mouvement - 1] + SCORES_SAUT[langage - 1];
+  const totalLig = SCORES_STD[expressivite - 1] + SCORES_SAUT[temperament - 1];
+  const colonne = bande(totalCol);
+  const ligne = 3 - bande(totalLig);
+  return { totalCol, totalLig, colonne, ligne, perso: GRILLE[ligne][colonne] };
+}
+</script>
+
+<!-- 2) Interface -->
+<script id="interface">
+const CURSEURS = [
+  { id: 'mvt', nom: 'Mouvement',    g: 'Lent',    d: 'Rapide',   val: 4 },
+  { id: 'lng', nom: 'Langage',      g: 'Poli',    d: 'Direct',   val: 4 },
+  { id: 'exp', nom: 'Expressivité', g: 'Neutre',  d: 'Varié',    val: 4 },
+  { id: 'tmp', nom: 'Tempérament',  g: 'Sérieux', d: 'Détendu',  val: 4 },
+  { id: 'gen', nom: 'Général',      g: 'Normal',  d: 'Original', val: 4, neutre: true }
+];
+
+const el = id => document.getElementById(id);
+
+// --- Curseurs
+el('curseurs').innerHTML = CURSEURS.map(c => `
+  <div class="curseur${c.neutre ? ' neutre' : ''}">
+    <div class="tete">
+      <label class="nom-c" for="${c.id}">${c.nom}</label>
+      <span class="pos" id="${c.id}-pos"></span>
+    </div>
+    <input type="range" id="${c.id}" min="1" max="8" step="1" value="${c.val}"
+           aria-label="${c.nom} : de ${c.g} à ${c.d}">
+    <div class="ticks" aria-hidden="true">${'<i></i>'.repeat(8)}</div>
+    <div class="bouts"><span>${c.g}</span><span>${c.d}</span></div>
+    ${c.neutre ? '<p class="note">Sans effet sur la personnalité.</p>' : ''}
+  </div>`).join('');
+
+// --- Grille
+let html = '<div></div>' + BANDES.map(b => `<div class="ent">${b}</div>`).join('');
+for (let r = 0; r < 4; r++) {
+  html += `<div class="ent">${BANDES[3 - r]}</div>`;
+  for (let c = 0; c < 4; c++) {
+    const p = GRILLE[r][c];
+    html += `<button type="button" class="cell g-${p.groupe}" data-r="${r}" data-c="${c}"
+              aria-pressed="false" aria-label="${p.nom}">${p.abr || p.nom}</button>`;
+  }
+}
+el('grille').innerHTML = html;
+
+el('groupes').innerHTML = Object.keys(GROUPES).map(k => {
+  const g = GROUPES[k];
+  return `<div class="groupe g-${k}"><b>${g.nom} · ${g.couleur}</b><span>${g.traits}</span></div>`;
+}).join('');
+
+// --- Mise à jour
+function positions() {
+  return CURSEURS.map(c => Number(el(c.id).value));
+}
+
+function maj() {
+  const [mvt, lng, exp, tmp] = positions();
+  const res = calculer(mvt, lng, exp, tmp);
+  const p = res.perso;
+  const g = GROUPES[p.groupe];
+
+  CURSEURS.forEach(c => { el(c.id + '-pos').textContent = 'Position ' + el(c.id).value + ' / 8'; });
+
+  document.body.className = 'g-' + p.groupe;
+  el('resultat').className = 'carte g-' + p.groupe;
+  el('r-nom').textContent = p.nom;
+  el('r-groupe').textContent = g.nom + ' · maison ' + g.couleur.toLowerCase();
+  el('r-en').textContent = p.en === p.eu ? p.en : p.en + ' / ' + p.eu;
+  el('r-desc').textContent = p.desc;
+  el('r-totaux').textContent =
+    'Mouvement + Langage = ' + res.totalCol + ' (colonne ' + BANDES[res.colonne] + ')  ·  ' +
+    'Expressivité + Tempérament = ' + res.totalLig + ' (ligne ' + BANDES[3 - res.ligne] + ')';
+
+  document.querySelectorAll('.cell').forEach(b => {
+    const actif = Number(b.dataset.r) === res.ligne && Number(b.dataset.c) === res.colonne;
+    b.setAttribute('aria-pressed', actif ? 'true' : 'false');
+  });
+}
+
+CURSEURS.forEach(c => el(c.id).addEventListener('input', maj));
+
+// Toucher une case règle les curseurs au milieu de la bonne zone
+el('grille').addEventListener('click', e => {
+  const b = e.target.closest('.cell');
+  if (!b) return;
+  const colPos = RECETTE[Number(b.dataset.c)];
+  const ligPos = RECETTE[3 - Number(b.dataset.r)];
+  el('mvt').value = colPos;
+  el('lng').value = colPos;
+  el('exp').value = ligPos;
+  el('tmp').value = ligPos;
+  maj();
+});
+
+maj();
+</script>
+</body>
+</html>
